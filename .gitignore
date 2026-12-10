@@ -1,0 +1,13 @@
+node_modules/
+.next/
+**/dist/
+data/
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+tmp/
+coverage/
+ViralLens_Take-Home__Chat_With_Your_Documents.pdf
+apps/web/AGENTS.md
