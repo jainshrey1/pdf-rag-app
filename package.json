@@ -2,15 +2,17 @@
   "name": "virallens",
   "private": true,
   "packageManager": "pnpm@11.25.0",
-  "engines": {
-    "node": ">=22.13.0 <23 || >=24.0.0"
-  },
+  "engines": { "node": ">=22.13.0" },
   "scripts": {
+    "setup": "prisma generate && prisma db push",
     "dev": "concurrently -k -n api,web -c green,cyan \"pnpm --filter @virallens/api dev\" \"pnpm --filter @virallens/web dev\"",
-    "build": "pnpm --filter @virallens/api build && pnpm --filter @virallens/web build",
-    "start": "concurrently -k -n api,web -c green,cyan \"pnpm --filter @virallens/api start\" \"pnpm --filter @virallens/web start\""
+    "build": "pnpm setup && pnpm --filter @virallens/api build && pnpm --filter @virallens/web build",
+    "start": "concurrently -k -n api,web -c green,cyan \"pnpm --filter @virallens/api start\" \"pnpm --filter @virallens/web start\"",
+    "test": "pnpm --filter @virallens/api test",
+    "infra:up": "docker compose up -d"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "prisma": "^6.19.0"
   }
 }
