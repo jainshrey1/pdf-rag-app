@@ -63,4 +63,4 @@ The Next.js rewrite keeps browser requests on one origin while forwarding `/api/
 
 ## AI setup and review notes
 
-See [AI_SETUP.md](./AI_SETUP.md) for the implementation prompt, the choice to keep document processing local and extractive, and one issue caught during review. [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) contains a short walkthrough and the design decision to defend.
+See [AI_SETUP.md](./AI_SETUP.md) for the implementation prompt, the choice to keep document processing local and extractive, and one issue caught during review.
