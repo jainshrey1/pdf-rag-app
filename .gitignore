@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+data/uploads/
+data/database/
+data/qdrant/
+qdrant_storage/
+logs/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+ViralLens_Take-Home__Chat_With_Your_Documents.pdf
