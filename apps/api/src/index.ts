@@ -9,7 +9,7 @@ import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { ChatOllama } from "@langchain/ollama";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { acceptPdf, deleteDocumentData } from "./ingestion.js";
+import { acceptPdf, deleteDocumentData, retryFailedVersion } from "./ingestion.js";
 import { findChunks } from "./vector-store.js";
 
 const app = express();
@@ -66,7 +66,7 @@ app.get("/api/auth/me", requireUser, (request, response) => {
 
 app.get("/api/documents", requireUser, (request, response) => {
   const documents = db.prepare(`
-    SELECT d.id, d.title, d.created_at, v.id AS version_id, v.original_name, v.status, v.page_count, v.version_number, v.created_at AS version_created_at
+    SELECT d.id, d.title, d.created_at, v.id AS version_id, v.original_name, v.status, v.error, v.page_count, v.version_number, v.created_at AS version_created_at
     FROM documents d LEFT JOIN document_versions v ON v.document_id = d.id AND v.version_number = (SELECT MAX(latest.version_number) FROM document_versions latest WHERE latest.document_id=d.id)
     WHERE d.user_id = ? ORDER BY d.created_at DESC
   `).all(request.user!.id);
@@ -102,6 +102,14 @@ app.get("/api/documents/:id/versions", requireUser, (request, response) => {
   if (!owner) return response.status(404).json({ error: "Document not found" });
   const versions = db.prepare("SELECT id,version_number,original_name,status,is_active,page_count,error,created_at FROM document_versions WHERE document_id=? ORDER BY version_number DESC").all(request.params.id);
   response.json({ versions });
+});
+
+app.post("/api/documents/:id/retry", requireUser, async (request, response, next) => {
+  try {
+    const retried = await retryFailedVersion(request.params.id, request.user!.id);
+    if (!retried) return response.status(404).json({ error: "No failed document version to retry" });
+    response.status(202).json({ status: "processing" });
+  } catch (error) { next(error); }
 });
 
 app.delete("/api/documents/:id", requireUser, async (request, response, next) => {

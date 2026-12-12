@@ -1,11 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { FileText, LockKeyhole, Plus, Search, Sparkles, Trash2, Send, LogOut, Upload, LoaderCircle, MessageSquareText } from "lucide-react";
+import { FileText, LockKeyhole, Plus, Search, Sparkles, Trash2, Send, LogOut, Upload, LoaderCircle, MessageSquareText, RotateCw } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 type User = { id: string; email: string };
-type DocumentItem = { id: string; title: string; original_name?: string; status?: string; page_count?: number; version_number?: number };
+type DocumentItem = { id: string; title: string; original_name?: string; status?: string; error?: string | null; page_count?: number; version_number?: number };
 type Citation = { file: string; page: number; excerpt: string };
 type Message = { role: "user" | "assistant"; content: string; citations?: Citation[] };
 
@@ -78,6 +78,12 @@ export default function Home() {
     catch (issue) { setError(issue instanceof Error ? issue.message : "Could not delete document"); }
   }
 
+  async function retryDocument(id: string) {
+    setError("");
+    try { await callApi(`/documents/${id}/retry`, { method: "POST" }); await refreshDocuments(); }
+    catch (issue) { setError(issue instanceof Error ? issue.message : "Could not retry processing"); }
+  }
+
   async function sendQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!question.trim() || busy) return;
     const prompt = question.trim(); setQuestion(""); setMessages((items) => [...items, { role: "user", content: prompt }]); setBusy(true); setError("");
@@ -130,8 +136,8 @@ export default function Home() {
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
         <div className="mb-3 flex justify-between text-sm"><h2 className="font-semibold">Library <span className="ml-1 font-normal text-[#939891]">{documents.length}</span></h2><span className="text-xs text-[#939891]">PDF · up to 25 MB</span></div>
         {visibleDocs.length === 0 ? <div className="rounded-2xl border border-dashed border-[#d9ddd7] bg-white/60 px-6 py-12 text-center"><Upload className="mx-auto mb-3 text-[#8b988e]"/><p className="text-sm font-medium">{documents.length ? "No matching documents" : "Your library is ready"}</p><p className="mt-1 text-sm text-[#858a84]">Add a PDF to start asking questions.</p></div> : <div className="space-y-2.5">{visibleDocs.map((doc) => <article key={doc.id} className="flex items-center gap-4 rounded-2xl border border-[#e9eae6] bg-white p-4 shadow-[0_2px_10px_rgba(24,32,26,0.02)]">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e9e4d8] text-[#4b5a50]"><FileText size={20}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{doc.title}</span><span className="mt-1 block text-xs text-[#929791]">{doc.page_count ? `${doc.page_count} pages · ` : ""}Version {doc.version_number ?? 1}</span></span>
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${doc.status === "ready" ? "bg-[#f0f5f1] text-[#567360]" : doc.status === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{doc.status ?? "processing"}</span><button onClick={() => { setVersionTarget(doc.id); versionFileRef.current?.click(); }} title="Upload newer version" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><Upload size={16}/></button><button onClick={() => void removeDocument(doc.id)} title="Delete document" className="rounded-lg p-2 text-[#a0a49e] hover:bg-red-50 hover:text-red-700"><Trash2 size={16}/></button>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e9e4d8] text-[#4b5a50]"><FileText size={20}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{doc.title}</span><span className="mt-1 block text-xs text-[#929791]">{doc.page_count ? `${doc.page_count} pages · ` : ""}Version {doc.version_number ?? 1}</span>{doc.error && <span className="mt-1 block truncate text-[11px] text-red-700" title={doc.error}>{doc.error}</span>}</span>
+          <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${doc.status === "ready" ? "bg-[#f0f5f1] text-[#567360]" : doc.status === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{doc.status ?? "processing"}</span>{doc.status === "failed" && <button onClick={() => void retryDocument(doc.id)} title="Retry processing" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><RotateCw size={16}/></button>}<button onClick={() => { setVersionTarget(doc.id); versionFileRef.current?.click(); }} title="Upload newer version" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><Upload size={16}/></button><button onClick={() => void removeDocument(doc.id)} title="Delete document" className="rounded-lg p-2 text-[#a0a49e] hover:bg-red-50 hover:text-red-700"><Trash2 size={16}/></button>
         </article>)}</div>}
         <input ref={versionFileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => void uploadVersion(event.target.files?.[0])}/>
       </section>

@@ -1,6 +1,6 @@
 # Papertrail — Chat with your PDFs
 
-Papertrail is a local-first PDF RAG app. It uses Next.js and Tailwind for the UI, Express for the API, LangChain.js to orchestrate retrieval, Ollama for local embeddings and chat, Qdrant for local vector search, and Node's built-in SQLite for accounts and chat history.
+Papertrail is a local-first PDF RAG app. It uses Next.js and Tailwind for the UI, Express for the API, LangChain.js to orchestrate retrieval, Ollama for local embeddings and chat, and Node's built-in SQLite for accounts, chat history, and embedded vector search. Qdrant can provide an optional local vector service.
 
 PDF files, the SQLite database, and Qdrant data stay on the machine running the app. No OpenAI key, cloud vector database, or cloud file storage is used. Initial setup downloads the open models and software packages; model inference runs through the local Ollama API afterward.
 
@@ -8,7 +8,7 @@ PDF files, the SQLite database, and Qdrant data stay on the machine running the 
 
 - Node.js 22.5 or newer and npm
 - [Ollama](https://ollama.com/download)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- Docker Desktop (optional; enables Qdrant acceleration)
 
 ## Quick setup on Windows
 
@@ -27,7 +27,7 @@ sh scripts/setup.sh
 npm run dev
 ```
 
-The setup script starts local Qdrant and downloads `llama3.2:3b` and `nomic-embed-text` to Ollama. The web app is at `http://localhost:3000`, and the API health check is at `http://localhost:4000/api/health`.
+The setup script optionally starts local Qdrant and downloads `llama3.2:3b` and `nomic-embed-text` to Ollama. Without Docker, the app uses cosine similarity over embeddings stored in SQLite. The web app is at `http://localhost:3000`, and the API health check is at `http://localhost:4000/api/health`.
 
 Copy `.env.example` to `.env` to customize ports, local service URLs, model names, or data paths. Restart the API after changing its settings.
 
@@ -35,7 +35,7 @@ Copy `.env.example` to `.env` to customize ports, local service URLs, model name
 
 - Local account creation and sign-in with scrypt password hashing and HTTP-only sessions
 - PDF upload up to 25 MB, page-based text extraction, OCR fallback, and processing status
-- Local chunk embeddings and Qdrant vector search via LangChain.js
+- Local chunk embeddings and Qdrant vector search via LangChain.js, with embedded SQLite cosine-search fallback
 - User-filtered retrieval and page citations with source excerpts
 - Version uploads that activate only after successful processing
 - Document deletion removes local PDF, metadata, and vectors
@@ -48,12 +48,12 @@ Application data is stored under `data/` by default:
 ```text
 data/uploads/    PDFs
 data/database/   SQLite database
-data/qdrant/     Qdrant vector index
+data/qdrant/     Qdrant vector index and optional local runtime
 ```
 
 These paths, `.env`, logs, and user files are ignored by Git. Never commit private PDFs or local runtime data.
 
-The API binds to loopback (`127.0.0.1`) and Qdrant ports are also bound to loopback. The app is intended for local use on one computer.
+The API binds to loopback (`127.0.0.1`) and Qdrant ports are also bound to loopback. The app is intended for local use on one computer. Docker and Qdrant are optional because SQLite stores embeddings locally and can perform cosine retrieval itself.
 
 ## GitHub workflow
 

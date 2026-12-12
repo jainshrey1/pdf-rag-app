@@ -46,6 +46,18 @@ db.exec(`
     UNIQUE(document_id, version_number)
   );
   CREATE INDEX IF NOT EXISTS versions_document_idx ON document_versions(document_id, is_active);
+  CREATE TABLE IF NOT EXISTS document_chunks (
+    id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    version_id TEXT NOT NULL REFERENCES document_versions(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    page_number INTEGER NOT NULL,
+    page_content TEXT NOT NULL,
+    embedding_json TEXT NOT NULL,
+    metadata_json TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS chunks_user_active_idx ON document_chunks(user_id, active, version_id);
   CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

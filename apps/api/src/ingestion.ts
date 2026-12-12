@@ -37,6 +37,23 @@ export async function acceptPdf(userId: string, originalName: string, bytes: Buf
   return { id: documentId, versionId, status: "processing" as const };
 }
 
+export async function retryFailedVersion(documentId: string, userId: string) {
+  const version = db.prepare(`SELECT v.id,v.file_path,v.original_name,v.version_number FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE d.id=? AND d.user_id=? AND v.status='failed' ORDER BY v.version_number DESC LIMIT 1`).get(documentId, userId) as { id: string; file_path: string; original_name: string; version_number: number } | undefined;
+  if (!version) return false;
+  await removeVersionVectors(version.id).catch(() => undefined);
+  db.prepare("UPDATE document_versions SET status='processing',error=NULL WHERE id=?").run(version.id);
+  const old = db.prepare("SELECT id FROM document_versions WHERE document_id=? AND is_active=1 AND id<>?").get(documentId, version.id) as { id: string } | undefined;
+  void processVersion({ documentId, versionId: version.id, userId, filePath: version.file_path, originalName: version.original_name, oldVersionId: old?.id }).catch(async (error: unknown) => {
+    db.prepare("UPDATE document_versions SET status='failed', error=? WHERE id=?").run(error instanceof Error ? error.message.slice(0, 300) : "Processing failed", version.id);
+    await removeVersionVectors(version.id).catch(() => undefined);
+    if (old?.id) {
+      await setVersionActive(old.id, true).catch(() => undefined);
+      db.prepare("UPDATE document_versions SET is_active=1 WHERE id=?").run(old.id);
+    }
+  });
+  return true;
+}
+
 async function processVersion(input: { documentId: string; versionId: string; userId: string; filePath: string; originalName: string; oldVersionId?: string }) {
   const data = new Uint8Array(await readFile(input.filePath));
   const pdf = await getDocument({ data, useSystemFonts: true }).promise;
@@ -71,10 +88,6 @@ async function processVersion(input: { documentId: string; versionId: string; us
 export async function deleteDocumentData(documentId: string, userId: string) {
   const versions = db.prepare("SELECT id,file_path FROM document_versions WHERE document_id=? AND document_id IN (SELECT id FROM documents WHERE user_id=?)").all(documentId, userId) as Array<{ id: string; file_path: string }>;
   if (!versions.length) return false;
-  for (const version of versions) {
-    await removeVersionVectors(version.id);
-    await unlink(version.file_path).catch(() => undefined);
-  }
   const versionIds = versions.map((version) => version.id);
   const relatedIds = new Set<string>();
   for (const versionId of versionIds) {
@@ -89,6 +102,14 @@ export async function deleteDocumentData(documentId: string, userId: string) {
     });
     if (referencesDeletedDoc) db.prepare("DELETE FROM conversations WHERE id=?").run(conversationId);
   }
+  for (const version of versions) {
+    await unlink(version.file_path).catch((error: unknown) => {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    });
+  }
+  // Local deletion must succeed even when the vector service is temporarily offline.
+  // Retrieval checks active version IDs in SQLite, so any unreachable stale points are ignored.
   db.prepare("DELETE FROM documents WHERE id=? AND user_id=?").run(documentId, userId);
+  for (const version of versions) await removeVersionVectors(version.id).catch(() => undefined);
   return true;
 }
