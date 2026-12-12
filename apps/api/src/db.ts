@@ -1,9 +1,10 @@
-import "dotenv/config";
+import "./config.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
+import { resolveProjectPath } from "./config.js";
 
-const dbPath = resolve(process.env.DATABASE_PATH ?? "./data/database/app.sqlite");
+const dbPath = resolveProjectPath(process.env.DATABASE_PATH ?? "./data/database/app.sqlite");
 mkdirSync(dirname(dbPath), { recursive: true });
 
 export const db = new DatabaseSync(dbPath);

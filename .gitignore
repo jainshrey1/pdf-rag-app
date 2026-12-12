@@ -9,8 +9,10 @@ coverage/
 data/uploads/
 data/database/
 data/qdrant/
+apps/api/data/
 qdrant_storage/
 logs/
+*.log
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

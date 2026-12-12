@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./config.js";
 import cors from "cors";
 import express from "express";
 import pinoHttp from "pino-http";
@@ -152,6 +152,7 @@ const chatModel = new ChatOllama({
   baseUrl: process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434",
   model: process.env.OLLAMA_CHAT_MODEL ?? "llama3.2:3b",
   temperature: 0,
+  ...(process.env.OLLAMA_NUM_GPU !== undefined ? { numGpu: Number(process.env.OLLAMA_NUM_GPU) } : {}),
 });
 
 app.post("/api/chat", requireUser, async (request, response, next) => {
@@ -188,11 +189,12 @@ app.post("/api/chat", requireUser, async (request, response, next) => {
 app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
   requestLoggerError(error);
   if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") return response.status(413).json({ error: "PDF must be 25 MB or smaller" });
-  response.status(500).json({ error: "Something went wrong" });
+  const message = process.env.NODE_ENV === "production" ? "Something went wrong" : error instanceof Error ? error.message : String(error);
+  response.status(500).json({ error: message || "Something went wrong" });
 });
 
 function requestLoggerError(error: unknown) {
-  console.error(error);
+  console.error(error instanceof Error ? error.stack ?? error.message : error);
 }
 
 app.listen(port, "127.0.0.1", () => {

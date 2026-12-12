@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./config.js";
 import { QdrantClient } from "@qdrant/js-client-rest";
 import { OllamaEmbeddings } from "@langchain/ollama";
 import { QdrantVectorStore } from "@langchain/qdrant";

@@ -29,7 +29,7 @@ npm run dev
 
 The setup script optionally starts local Qdrant and downloads `llama3.2:3b` and `nomic-embed-text` to Ollama. Without Docker, the app uses cosine similarity over embeddings stored in SQLite. The web app is at `http://localhost:3000`, and the API health check is at `http://localhost:4000/api/health`.
 
-Copy `.env.example` to `.env` to customize ports, local service URLs, model names, or data paths. Restart the API after changing its settings.
+Copy `.env.example` to `.env` to customize ports, local service URLs, model names, or data paths. If Ollama's CUDA runner crashes on your GPU, set `OLLAMA_NUM_GPU=0` to run chat inference on CPU. Leave it unset on machines where GPU inference works. Restart the API after changing its settings.
 
 ## Features
 

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
+import { resolveProjectPath } from "./config.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { createCanvas } from "@napi-rs/canvas";
 import { createWorker } from "tesseract.js";
@@ -8,7 +9,7 @@ import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { db } from "./db.js";
 import { indexChunks, removeVersionVectors, setVersionActive } from "./vector-store.js";
 
-const uploadDir = resolve(process.env.UPLOAD_DIR ?? "./data/uploads");
+const uploadDir = resolveProjectPath(process.env.UPLOAD_DIR ?? "./data/uploads");
 const splitter = new RecursiveCharacterTextSplitter({ chunkSize: 1000, chunkOverlap: 180, separators: ["\n\n", "\n", ". ", " ", ""] });
 
 export async function acceptPdf(userId: string, originalName: string, bytes: Buffer, existingDocumentId?: string) {
