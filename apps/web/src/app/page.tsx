@@ -119,7 +119,7 @@ export default function Home() {
       <div className="mb-8 flex items-center gap-2.5 font-semibold tracking-[-0.03em]"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#253c32] text-white"><FileText size={18}/></span><span className="text-lg">papertrail</span></div>
       <p className="text-sm text-[#858a84]">Your private PDF workspace</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">{authMode === "signup" ? "Create your account" : "Welcome back"}</h1>
       <p className="mt-2 text-sm text-[#777c76]">Your documents stay on this device.</p>
-      <form className="mt-7 space-y-4" onSubmit={authenticate}>
+      <form method="post" className="mt-7 space-y-4" onSubmit={authenticate}>
         <label className="block text-sm font-medium">Email<input required name="email" type="email" autoComplete="email" className="mt-1.5 h-11 w-full rounded-xl border border-[#e5e7e2] px-3 outline-none focus:border-[#718a79]" /></label>
         <label className="block text-sm font-medium">Password<input required name="password" type="password" minLength={8} autoComplete={authMode === "signup" ? "new-password" : "current-password"} className="mt-1.5 h-11 w-full rounded-xl border border-[#e5e7e2] px-3 outline-none focus:border-[#718a79]" /></label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
