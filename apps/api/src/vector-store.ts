@@ -11,6 +11,7 @@ export const qdrant = new QdrantClient({ url: process.env.QDRANT_URL ?? "http://
 export const embeddings = new OllamaEmbeddings({
   baseUrl: process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434",
   model: process.env.OLLAMA_EMBEDDING_MODEL ?? "nomic-embed-text",
+  fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(90_000) }),
 });
 
 export async function ensureVectorCollection() {
@@ -19,18 +20,21 @@ export async function ensureVectorCollection() {
 }
 
 export async function indexChunks(chunks: Array<{ pageContent: string; metadata: Record<string, string | number | boolean> }>) {
-  const vectors = await embeddings.embedDocuments(chunks.map((chunk) => chunk.pageContent));
   const insert = db.prepare("INSERT INTO document_chunks (id,document_id,version_id,user_id,page_number,page_content,embedding_json,metadata_json,active) VALUES (?,?,?,?,?,?,?,?,?)");
-  db.exec("BEGIN");
-  try {
-    chunks.forEach((chunk, index) => {
-      const metadata = chunk.metadata;
-      insert.run(randomUUID(), String(metadata.documentId), String(metadata.versionId), String(metadata.userId), Number(metadata.page), chunk.pageContent, JSON.stringify(vectors[index]), JSON.stringify(metadata), metadata.active === true ? 1 : 0);
-    });
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
+  for (let offset = 0; offset < chunks.length; offset += 32) {
+    const batch = chunks.slice(offset, offset + 32);
+    const vectors = await embeddings.embedDocuments(batch.map((chunk) => chunk.pageContent));
+    db.exec("BEGIN");
+    try {
+      batch.forEach((chunk, index) => {
+        const metadata = chunk.metadata;
+        insert.run(randomUUID(), String(metadata.documentId), String(metadata.versionId), String(metadata.userId), Number(metadata.page), chunk.pageContent, JSON.stringify(vectors[index]), JSON.stringify(metadata), metadata.active === true ? 1 : 0);
+      });
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   // Qdrant is the planned vector service; SQLite retains the local vectors so a
@@ -44,8 +48,8 @@ export async function indexChunks(chunks: Array<{ pageContent: string; metadata:
   }
 }
 
-export async function findChunks(question: string, userId: string, limit = 6) {
-  const active = db.prepare("SELECT v.id FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE d.user_id=? AND v.is_active=1 AND v.status='ready'").all(userId) as Array<{ id: string }>;
+export async function findChunks(question: string, userId: string, limit = 6, documentId?: string) {
+  const active = db.prepare(`SELECT v.id FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE d.user_id=? AND v.is_active=1 AND v.status='ready' ${documentId ? "AND d.id=?" : ""}`).all(...(documentId ? [userId, documentId] : [userId])) as Array<{ id: string }>;
   const activeIds = new Set(active.map((row) => row.id));
   if (!activeIds.size) return [];
   try {

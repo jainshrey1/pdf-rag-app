@@ -74,3 +74,7 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
+
+// Processing runs in the API process. Mark interrupted jobs as retryable after a
+// restart instead of leaving their library rows spinning forever.
+db.prepare("UPDATE document_versions SET status='failed', error='Processing was interrupted. Check that Ollama is running, then retry this document.' WHERE status='processing'").run();

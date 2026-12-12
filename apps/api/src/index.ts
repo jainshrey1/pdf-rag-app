@@ -144,9 +144,13 @@ const chatModel = new ChatOllama({
 
 app.post("/api/chat", requireUser, async (request, response, next) => {
   try {
-    const parsed = z.object({ question: z.string().trim().min(1).max(2000), conversationId: z.string().uuid().optional() }).safeParse(request.body);
+    const parsed = z.object({ question: z.string().trim().min(1).max(2000), conversationId: z.string().uuid().optional(), documentId: z.string().uuid().optional() }).safeParse(request.body);
     if (!parsed.success) return response.status(400).json({ error: "Enter a question (up to 2,000 characters)" });
-    const { question } = parsed.data;
+    const { question, documentId } = parsed.data;
+    if (documentId) {
+      const ownsDocument = db.prepare("SELECT id FROM documents WHERE id=? AND user_id=?").get(documentId, request.user!.id);
+      if (!ownsDocument) return response.status(404).json({ error: "Document not found" });
+    }
     let conversationId = parsed.data.conversationId;
     if (conversationId) {
       const owner = db.prepare("SELECT id FROM conversations WHERE id=? AND user_id=?").get(conversationId, request.user!.id);
@@ -156,8 +160,8 @@ app.post("/api/chat", requireUser, async (request, response, next) => {
       db.prepare("INSERT INTO conversations (id,user_id,title) VALUES (?,?,?)").run(conversationId, request.user!.id, question.slice(0, 80));
     }
     db.prepare("INSERT INTO messages (id,conversation_id,role,content) VALUES (?,?,?,?)").run(randomUUID(), conversationId, "user", question);
-    const docs = await findChunks(question, request.user!.id, 6);
-    if (!docs.length) return response.json({ conversationId, answer: "I couldn't find any processed document excerpts to answer that. Upload a text based PDF and wait for it to finish processing.", citations: [] });
+    const docs = await findChunks(question, request.user!.id, 6, documentId);
+    if (!docs.length) return response.json({ conversationId, answer: documentId ? "I couldn't find any processed excerpts in that document. Wait for processing to finish, then try again." : "I couldn't find any processed document excerpts to answer that. Upload a text based PDF and wait for it to finish processing.", citations: [] });
     const citations = docs.map((doc) => ({ file: String(doc.metadata.originalName ?? "Document"), page: Number(doc.metadata.page ?? 1), excerpt: doc.pageContent.slice(0, 500), versionId: String(doc.metadata.versionId ?? "") }));
     const context = docs.map((doc) => `[${String(doc.metadata.originalName ?? "Document")}, page ${String(doc.metadata.page ?? "?")}]\n${doc.pageContent}`).join("\n\n---\n\n");
     const prompt = await answerPrompt.formatMessages({ context, question });

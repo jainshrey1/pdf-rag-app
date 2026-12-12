@@ -22,6 +22,7 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [chatDocumentId, setChatDocumentId] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [question, setQuestion] = useState("");
@@ -88,7 +89,7 @@ export default function Home() {
     event.preventDefault(); if (!question.trim() || busy) return;
     const prompt = question.trim(); setQuestion(""); setMessages((items) => [...items, { role: "user", content: prompt }]); setBusy(true); setError("");
     try {
-      const result = await callApi("/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: prompt, conversationId }) });
+      const result = await callApi("/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: prompt, conversationId, ...(chatDocumentId ? { documentId: chatDocumentId } : {}) }) });
       setConversationId(result.conversationId); setMessages((items) => [...items, { role: "assistant", content: result.answer, citations: result.citations }]);
     } catch (issue) { setError(issue instanceof Error ? issue.message : "Chat failed"); }
     finally { setBusy(false); }
@@ -104,6 +105,14 @@ export default function Home() {
     const timer = window.setInterval(() => { void refreshDocuments().catch(() => undefined); }, 2500);
     return () => window.clearInterval(timer);
   }, [user, documents]);
+
+  useEffect(() => {
+    if (chatDocumentId && !documents.some((doc) => doc.id === chatDocumentId && doc.status === "ready")) {
+      setChatDocumentId("");
+      setConversationId(undefined);
+      setMessages([]);
+    }
+  }, [chatDocumentId, documents]);
 
   if (!user) return <main className="grid min-h-screen place-items-center px-5 py-12">
     <section className="w-full max-w-[410px] rounded-3xl border border-[#e8e9e5] bg-white p-8 shadow-sm">
@@ -137,12 +146,12 @@ export default function Home() {
         <div className="mb-3 flex justify-between text-sm"><h2 className="font-semibold">Library <span className="ml-1 font-normal text-[#939891]">{documents.length}</span></h2><span className="text-xs text-[#939891]">PDF · up to 25 MB</span></div>
         {visibleDocs.length === 0 ? <div className="rounded-2xl border border-dashed border-[#d9ddd7] bg-white/60 px-6 py-12 text-center"><Upload className="mx-auto mb-3 text-[#8b988e]"/><p className="text-sm font-medium">{documents.length ? "No matching documents" : "Your library is ready"}</p><p className="mt-1 text-sm text-[#858a84]">Add a PDF to start asking questions.</p></div> : <div className="space-y-2.5">{visibleDocs.map((doc) => <article key={doc.id} className="flex items-center gap-4 rounded-2xl border border-[#e9eae6] bg-white p-4 shadow-[0_2px_10px_rgba(24,32,26,0.02)]">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e9e4d8] text-[#4b5a50]"><FileText size={20}/></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{doc.title}</span><span className="mt-1 block text-xs text-[#929791]">{doc.page_count ? `${doc.page_count} pages · ` : ""}Version {doc.version_number ?? 1}</span>{doc.error && <span className="mt-1 block truncate text-[11px] text-red-700" title={doc.error}>{doc.error}</span>}</span>
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${doc.status === "ready" ? "bg-[#f0f5f1] text-[#567360]" : doc.status === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{doc.status ?? "processing"}</span>{doc.status === "failed" && <button onClick={() => void retryDocument(doc.id)} title="Retry processing" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><RotateCw size={16}/></button>}<button onClick={() => { setVersionTarget(doc.id); versionFileRef.current?.click(); }} title="Upload newer version" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><Upload size={16}/></button><button onClick={() => void removeDocument(doc.id)} title="Delete document" className="rounded-lg p-2 text-[#a0a49e] hover:bg-red-50 hover:text-red-700"><Trash2 size={16}/></button>
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${doc.status === "ready" ? "bg-[#f0f5f1] text-[#567360]" : doc.status === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>{doc.status === "processing" ? <><LoaderCircle size={12} className="animate-spin"/>Processing locally</> : doc.status ?? "processing"}</span>{doc.status === "failed" && <button onClick={() => void retryDocument(doc.id)} title="Retry processing" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><RotateCw size={16}/></button>}<button onClick={() => { setVersionTarget(doc.id); versionFileRef.current?.click(); }} title="Upload newer version" className="rounded-lg p-2 text-[#839087] hover:bg-[#f1f4f0]"><Upload size={16}/></button><button onClick={() => void removeDocument(doc.id)} title="Delete document" className="rounded-lg p-2 text-[#a0a49e] hover:bg-red-50 hover:text-red-700"><Trash2 size={16}/></button>
         </article>)}</div>}
         <input ref={versionFileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => void uploadVersion(event.target.files?.[0])}/>
       </section>
       <aside className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#e9eae6] bg-white lg:mt-[68px] lg:max-h-[calc(100vh-120px)]">
-        <div className="border-b border-[#eff0ec] p-5"><div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-[#6e8c78]"/>Ask your library</div><p className="mt-1 text-xs text-[#858a84]">Answers are based on your ready documents and include sources.</p></div>
+        <div className="border-b border-[#eff0ec] p-5"><div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-[#6e8c78]"/>Ask your documents</div><p className="mt-1 text-xs text-[#858a84]">Choose a document or search all ready PDFs. Answers include sources.</p><label className="mt-3 block text-xs font-medium text-[#6d756e]">Chat with<select aria-label="Choose documents for chat" value={chatDocumentId} onChange={(event) => { setChatDocumentId(event.target.value); setConversationId(undefined); setMessages([]); }} className="mt-1.5 h-10 w-full rounded-xl border border-[#e5e7e2] bg-white px-3 text-sm text-[#303632] outline-none focus:border-[#718a79]"><option value="">All ready documents</option>{documents.filter((doc) => doc.status === "ready").map((doc) => <option key={doc.id} value={doc.id}>{doc.title}</option>)}</select></label></div>
         <div ref={feedRef} className="flex-1 space-y-4 overflow-y-auto p-4">
           {messages.length === 0 && <div className="grid h-full content-center justify-items-center px-5 text-center"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f1f4f0] text-[#557664]"><MessageSquareText size={20}/></span><p className="mt-3 text-sm font-medium">What would you like to find?</p><p className="mt-1 text-xs leading-5 text-[#858a84]">Try a question about a date, policy, clause, or figure in your PDFs.</p></div>}
           {messages.map((message, index) => <div key={index} className={`max-w-[95%] rounded-2xl px-3.5 py-3 text-[13px] leading-5 ${message.role === "user" ? "ml-auto bg-[#253c32] text-white" : "bg-[#f5f6f3] text-[#303632]"}`}><p className="whitespace-pre-wrap">{message.content}</p>{message.citations?.length ? <div className="mt-3 border-t border-black/10 pt-2"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#647469]">Sources</p>{message.citations.map((source, i) => <details key={i} className="mt-1"><summary className="cursor-pointer text-xs text-[#52675a]">{source.file} · page {source.page}</summary><p className="mt-1 rounded-lg bg-white/70 p-2 text-xs text-[#666d66]">{source.excerpt}</p></details>)}</div> : null}</div>)}
