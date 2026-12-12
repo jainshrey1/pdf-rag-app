@@ -17,7 +17,19 @@ const port = Number(process.env.API_PORT ?? 4000);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
 
 app.disable("x-powered-by");
-app.use(cors({ origin: process.env.WEB_ORIGIN ?? "http://localhost:3000", credentials: true }));
+const allowedWebOrigins = new Set([
+  process.env.WEB_ORIGIN ?? "http://localhost:3000",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+]);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) return callback(null, false);
+    if (allowedWebOrigins.has(origin)) return callback(null, origin);
+    return callback(new Error("Origin not allowed"));
+  },
+  credentials: true,
+}));
 app.use(express.json({ limit: "1mb" }));
 app.use((pinoHttp as unknown as (options: object) => express.RequestHandler)({ redact: ["req.headers.cookie", "req.headers.authorization"] }));
 
