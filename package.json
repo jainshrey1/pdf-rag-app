@@ -7,6 +7,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
+    "start:local": "node scripts/start-local.mjs",
     "dev:api": "npm --workspace @pdf-rag/api run dev",
     "dev:web": "npm --workspace @pdf-rag/web run dev",
     "build": "npm run build --workspaces --if-present",

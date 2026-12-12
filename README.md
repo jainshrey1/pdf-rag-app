@@ -10,9 +10,27 @@ PDF files, the SQLite database, and Qdrant data stay on the machine running the 
 - [Ollama](https://ollama.com/download)
 - Docker Desktop (optional; enables Qdrant acceleration)
 
-## Quick setup on Windows
+## Start the app for the first time
 
-Open PowerShell in the repository and run:
+Each teammate runs Papertrail on their own computer. The PDFs, accounts, and chat history stay in that computer's local `data/` directory. There is no shared hosted URL in this local-first setup.
+
+Install [Node.js 22.5 or newer](https://nodejs.org/) and [Ollama](https://ollama.com/download), then clone the repository and run:
+
+```sh
+git clone https://github.com/jainshrey1/pdf-rag-app.git
+cd pdf-rag-app
+npm run start:local
+```
+
+On first run, the command creates local configuration and data folders, installs dependencies, starts Ollama when needed, downloads the configured chat and embedding models if they are missing, then starts the API and web app. The initial run needs an internet connection for npm packages and model downloads. Later runs use the same command and the downloaded files.
+
+When Next.js reports that it is ready, open [http://localhost:3000](http://localhost:3000). Press `Ctrl+C` in the terminal to stop the app.
+
+## Manual setup
+
+If you prefer separate setup and run steps, use the scripts below.
+
+### Windows
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
@@ -20,7 +38,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 npm run dev
 ```
 
-## Quick setup on macOS/Linux
+### macOS/Linux
 
 ```sh
 sh scripts/setup.sh
